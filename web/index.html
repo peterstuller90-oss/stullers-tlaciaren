@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tlačiareň">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="app.css">
+<title>Tlačiareň</title>
+</head>
+<body>
+<header>
+  <button id="pill" class="pill" data-go="spojenie"><i></i><span>Hľadám tlačiareň…</span></button>
+  <nav>
+    <button data-go="spojenie">Spojenie</button>
+    <button data-go="tlac">Tlač</button>
+    <button data-go="sken">Sken</button>
+    <button data-go="kopia">Kópia</button>
+  </nav>
+</header>
+
+<main>
+<section id="spojenie">
+  <div id="conn" aria-live="polite"></div>
+  <div id="guide"></div>
+  <div id="phone" class="card" hidden>
+    <div id="qr"></div>
+    <div><h2>Aj na telefóne</h2>
+    <p>Naskenuj kód fotoaparátom. Telefón musí byť na tej istej Wi‑Fi a tento počítač zapnutý s bežiacou aplikáciou.</p>
+    <p><a id="purl"></a></p>
+    <p>Na iPhone potom daj Zdieľať a Pridať na plochu, na Androide menu a Pridať na plochu.</p></div>
+  </div>
+  <p id="foot"><button id="quit" class="link" hidden>Vypnúť aplikáciu</button></p>
+</section>
+
+<section id="tlac" hidden>
+  <div class="work">
+    <div class="stage">
+      <label id="drop"><input id="file" type="file" multiple accept=".pdf,.ai,image/*,application/pdf">
+        <b>Vyber súbor</b><span>PDF, AI, JPG, PNG alebo SVG. Môžeš ho sem aj pretiahnuť alebo vložiť cez Ctrl+V.</span></label>
+      <div id="view" hidden>
+        <div id="sheet"><canvas id="pv"></canvas><div id="area"></div></div>
+        <div class="row pager"><button id="prev" class="round" aria-label="Predošlá strana">‹</button><span id="pno"></span><button id="next" class="round" aria-label="Ďalšia strana">›</button></div>
+        <div class="row pager"><label class="btn quiet">Pridať súbor<input id="file2" type="file" multiple accept=".pdf,.ai,image/*,application/pdf"></label><button id="clear" class="btn quiet">Vyčistiť</button></div>
+      </div>
+    </div>
+    <form id="opts" class="opts">
+      <label>Papier<select name="paper"><option value="A4">A4</option><option value="A5">A5</option><option value="A6">A6</option><option value="10x15">10 × 15 cm</option><option value="10x15bl">10 × 15 cm bez okrajov</option><option value="Letter">Letter</option></select></label>
+      <label>Typ papiera<select name="media"><option value="plain">Obyčajný</option><option value="matte">Matný (Epson Matte)</option><option value="glossy">Lesklý foto</option></select></label>
+      <label>Kvalita<select name="quality"><option value="1">Štandardná</option><option value="2">Vysoká</option><option value="0">Rýchla (koncept)</option></select></label>
+      <fieldset><legend>Farba</legend><div class="seg"><label><input type="radio" name="mono" value="0" checked>Farebne</label><label><input type="radio" name="mono" value="1">Sivo</label></div></fieldset>
+      <fieldset><legend>Veľkosť</legend><div class="seg"><label><input type="radio" name="fit" value="fit" checked>Prispôsobiť</label><label><input type="radio" name="fit" value="fill">Vyplniť</label><label><input type="radio" name="fit" value="actual">100 %</label></div></fieldset>
+      <label id="rangeL">Strany<input name="range" placeholder="všetky, alebo napr. 1-3, 5" autocomplete="off" inputmode="numeric"></label>
+      <label>Kópie<input name="copies" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
+      <button id="print" class="btn main" type="submit">Vytlačiť</button>
+      <div class="job" aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+
+<section id="sken" hidden>
+  <div class="work">
+    <div class="stage"><div id="tray"><p class="empty">Polož predlohu na sklo a stlač Skenovať. Ďalšie strany sa pridajú sem.</p></div></div>
+    <form id="scanOpts" class="opts">
+      <label>Oblasť<select name="size"><option value="8268x11693">A4</option><option value="5827x8268">A5</option><option value="3937x5906">10 × 15 cm</option><option value="99999x99999">Celé sklo</option></select></label>
+      <label>Rozlíšenie<select name="dpi"><option value="300">300 dpi</option></select></label>
+      <fieldset><legend>Farba</legend><div class="seg"><label><input type="radio" name="gray" value="0" checked>Farebne</label><label><input type="radio" name="gray" value="1">Sivo</label></div></fieldset>
+      <button class="btn main" type="submit">Skenovať</button>
+      <div class="job" aria-live="polite"></div>
+      <div id="save" hidden><label>Názov<input name="name" autocomplete="off"></label><button type="button" class="btn quiet" id="savePdf">Uložiť PDF</button><button type="button" class="btn quiet" id="saveJpg">Uložiť obrázky</button></div>
+    </form>
+  </div>
+</section>
+
+<section id="kopia" hidden>
+  <form id="copyOpts" class="opts solo">
+    <h1>Kópia A4</h1>
+    <p>Polož predlohu na sklo potlačenou stranou nadol. Naskenujem ju a hneď vytlačím v skutočnej veľkosti.</p>
+    <fieldset><legend>Farba</legend><div class="seg"><label><input type="radio" name="mono" value="0" checked>Farebne</label><label><input type="radio" name="mono" value="1">Sivo</label></div></fieldset>
+    <label>Kópie<input name="copies" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
+    <button class="btn main" type="submit">Kopírovať</button>
+    <div class="job" aria-live="polite"></div>
+  </form>
+</section>
+</main>
+<script src="qrcode.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

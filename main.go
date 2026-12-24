@@ -30,7 +30,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const version = "v1"
+const version = "v2"
 
 type job struct {
 	mu     sync.Mutex
@@ -202,8 +202,8 @@ func (s *server) discover(ctx context.Context) []found {
 	return out
 }
 
-func buildJob(p paper, media, q byte, mono bool, pages [][]byte, copies int) [][]byte {
-	out := [][]byte{escprHeader(p, media, q, mono)}
+func buildJob(p paper, media, q byte, mono, uni bool, pages [][]byte, copies int) [][]byte {
+	out := [][]byte{escprHeader(p, media, q, mono, uni)}
 	total := len(pages) * copies
 	for i := 0; i < total; i++ {
 		out = append(out, escprPageStart(i < total-1), pages[i%len(pages)], escprPageEnd())
@@ -244,12 +244,22 @@ func (s *server) send(ctx context.Context, j *job, ip, title string, data [][]by
 			r.attr(0x42, "requesting-user-name", "epson-tlac")
 			r.attr(0x42, "job-name", title)
 			r.attr(0x49, "document-format", format)
-			ra, err := e.do(ctx, r.Bytes(), &parts{slices.Clone(data), j}, j.total)
-			if err != nil && ctx.Err() == nil {
-				return err
+			for try := 0; ; try++ {
+				j.sent.Store(0)
+				_, err := e.do(ctx, r.Bytes(), &parts{slices.Clone(data), j}, j.total)
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				var ie ippError
+				if err == nil || !errors.As(err, &ie) || ie != 0x0507 || try >= 20 {
+					return err
+				}
+				select { // tlačiareň ešte robí predošlú úlohu
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(3 * time.Second):
+				}
 			}
-			_ = ra
-			return ctx.Err()
 		}
 	}
 	// záloha: priama tlač na port 9100
@@ -359,7 +369,7 @@ func (s *server) routes(m *http.ServeMux) {
 			fail(w, 400, errors.New("neplatné nastavenie tlače"))
 			return
 		}
-		data := buildJob(p, md, byte(q), r.FormValue("mono") == "1", j.pages, n)
+		data := buildJob(p, md, byte(q), r.FormValue("mono") == "1", r.FormValue("uni") == "1", j.pages, n)
 		for _, b := range data {
 			j.total += int64(len(b))
 		}
@@ -402,6 +412,20 @@ func (s *server) routes(m *http.ServeMux) {
 			}
 			reply(w, map[string]bool{"ok": true})
 		}
+	})
+	m.HandleFunc("POST /api/maint", func(w http.ResponseWriter, r *http.Request) {
+		c, ok := maintenance[r.FormValue("cmd")]
+		if !ok {
+			fail(w, 400, errors.New("neznámy príkaz"))
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+		defer cancel()
+		if err := s.send(ctx, &job{total: int64(len(c))}, r.FormValue("ip"), "Údržba", [][]byte{[]byte(c)}); err != nil {
+			fail(w, 502, err)
+			return
+		}
+		reply(w, map[string]bool{"ok": true})
 	})
 	scan := func(ctx context.Context, ip string) (*scanner, error) {
 		s.mu.Lock()

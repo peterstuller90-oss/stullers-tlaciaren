@@ -32,7 +32,7 @@ func cmd(b *bytes.Buffer, c byte, name string, params []byte) {
 	b.Write(params)
 }
 
-func escprHeader(p paper, media, quality byte, mono bool) []byte {
+func escprHeader(p paper, media, quality byte, mono, uni bool) []byte {
 	b := &bytes.Buffer{}
 	b.WriteString("\x00\x00\x00\x1b\x01@EJL 1284.4\n@EJL     \n\x1b@")
 	b.WriteString("\x1b(R\x08\x00\x00REMOTE1")
@@ -57,7 +57,12 @@ func escprHeader(p paper, media, quality byte, mono bool) []byte {
 	be(int16(p.Left))
 	be(uint32(p.AW))
 	be(uint32(p.AH))
-	be(uint16(0)) // 360 dpi, obojsmerná tlač
+	be(byte(0)) // 360 dpi
+	if uni {
+		be(byte(1)) // hlava tlačí len jedným smerom
+	} else {
+		be(byte(0))
+	}
 	cmd(b, 'j', "setj", j.Bytes())
 	return b.Bytes()
 }

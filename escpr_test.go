@@ -31,7 +31,7 @@ func TestReference(t *testing.T) {
 			src = gray
 		}
 		pg := escprPage(src, 2892, 4125, c.mono)
-		got := buildJob(papers["A4"], c.m, c.q, c.mono, [][]byte{pg}, c.n)
+		got := buildJob(papers["A4"], c.m, c.q, c.mono, false, [][]byte{pg}, c.n)
 		g := bytes.Join(got, nil)
 		if !bytes.Equal(g, ref) {
 			i := 0

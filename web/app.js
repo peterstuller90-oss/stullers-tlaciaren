@@ -23,6 +23,7 @@ function go(t) {
   for (const b of $$('nav button')) b.dataset.go === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (t === 'tlac') draw();
   if (t === 'sken') loadScanner();
+  if (t === 'pasiky') stripes();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { touched = true; go(b.dataset.go); scrollTo(0, 0); } });
 
@@ -231,7 +232,7 @@ async function printPages(list, o, title, el, btn) {
       if (stop) throw new Error('Tlač je zrušená.');
     }
     const n = Math.min(99, Math.max(1, parseInt(o.copies) || 1));
-    await post(`job/${id}/send?` + q({ ip: P.ip, paper: o.paper, media: o.media, quality: o.quality, mono: o.mono, copies: n, title }));
+    await post(`job/${id}/send?` + q({ ip: P.ip, paper: o.paper, media: o.media, quality: o.quality, mono: o.mono, uni: o.uni || 0, copies: n, title }));
     for (;;) {
       const s = await api('job/' + id);
       if (s.state === 'done') { say('Odoslané, tlačiareň tlačí.'); break; }
@@ -320,15 +321,56 @@ async function pdfOf(list) {
 $('#copyOpts').onsubmit = async e => {
   e.preventDefault(); const o = F(e.target), el = e.target.querySelector('.job'), btn = e.target.querySelector('.main');
   const r = await scanning(el, btn, async sg => { const s = await loadScanner(), d = s ? s.res.reduce((a, b) => Math.abs(b - 300) < Math.abs(a - 300) ? b : a) : 300; return scan('8268x11693', d, o.mono, sg); });
-  if (r) printPages([imgSrc(r.img, r.dpi)], { paper: 'A4', media: 'plain', quality: '1', mono: o.mono, fit: 'actual', copies: o.copies }, 'Kópia', el, btn);
+  if (r) printPages([imgSrc(r.img, r.dpi)], { paper: 'A4', media: 'plain', quality: calm() ? '2' : '1', uni: calm() ? 1 : 0, mono: o.mono, fit: 'actual', copies: o.copies }, 'Kópia', el, btn);
 };
 
+/* ---------- pásiky ---------- */
+const calm = () => $('#opts').elements.uni.checked;
+$('#opts').elements.uni.addEventListener('change', e => { if (e.target.checked) $('#opts').elements.quality.value = '2'; });
+let step = '', wait = 0, note = '';
+let rounds = JSON.parse(store.get('cistenie') || '[]').filter(t => Date.now() - t < 12 * 36e5);
+const noz = bad => { let l = ''; ['#222', '#00aeef', '#ec008c', '#e5c800'].forEach((c, k) => { for (let i = 0; i < 12; i++) if (!bad || ![[3, 4, 9], [6], [1, 2, 7, 10], [5]][k].includes(i)) l += `<path d="M${12 + k * 70 + i * 4.6} ${14 + i * 8}h9" stroke="${c}" stroke-width="2.4"/>`; }); return `<svg class="noz" viewBox="0 0 290 120" aria-hidden="true">${l}</svg>`; };
+function stripes() {
+  const left = Math.ceil((wait - Date.now()) / 1000), many = rounds.length >= 3;
+  let h = '';
+  const patt = `<button class="btn main" data-s="nozzle" ${left > 0 ? 'disabled' : ''}>${left > 0 ? `Hlava sa čistí, počkaj ${left} s` : 'Vytlačiť kontrolný vzor'}</button>`;
+  if (!step) h = `<div class="hero"><h1>Tlačí s pásikmi?</h1><p>Najčastejšie sú upchaté dýzy v hlave. Vlož obyčajný papier A4 a vytlač kontrolný vzor. Podľa neho zistíme, čo ďalej.</p>${patt}<p class="job">${note}</p></div>`;
+  if (step === 'look') h = `<div class="hero"><h1>Ako vyzerá vzor?</h1><p>Tlač môže chvíľu trvať. Potom si čiary pozri zblízka.</p><p class="job">${note}</p></div><div class="pick two"><button data-s="bad">${noz(1)}Niektoré čiary chýbajú alebo sú slabé</button><button data-s="good">${noz(0)}Všetky čiary sú celé</button></div>`;
+  if (step === 'bad' && !many) h = `<div class="hero bad"><h1>Dýzy sú upchaté.</h1><p>Pozri nádržky, či je v každej dosť atramentu. Potom vyčisti hlavu. Trvá to pár minút a spotrebuje trochu atramentu. Tlačiareň zatiaľ nevypínaj ani neotváraj.</p><p>Čistenie ${rounds.length + 1} z 3</p><button class="btn main" data-s="clean">Vyčistiť hlavu</button><p class="job">${note}</p></div>`;
+  if (step === 'bad' && many) h = `<div class="hero bad"><h1>Teraz ju nechaj 12 hodín stáť.</h1><p>Tri čistenia za sebou stačia, ďalšie by len míňali atrament. Zaschnutý atrament sa cez noc často uvoľní. Zajtra vytlač vzor znova.</p><p>Ak budú čiary chýbať aj potom, zostáva hĺbkové čistenie Power Cleaning. To je len v nástroji Epson: Systémové nastavenia, Tlačiarne a skenery, L3270, Voľby a zásoby, Utilita. V každej nádržke musí byť aspoň tretina atramentu, inak sa môže tlačiareň poškodiť.</p></div>`;
+  if (step === 'good') h = `<div class="hero ok"><h1>Dýzy sú v poriadku.</h1><p>Pásiky teda robí posun hlavy alebo nastavenie. Zapni režim proti pásikom: hlava tlačí len jedným smerom a vo vysokej kvalite. Je to pomalšie.</p><button class="btn main" data-s="calm">${calm() ? 'Zapnuté, vytlačiť skúšobnú stranu' : 'Zapnúť a vytlačiť skúšobnú stranu'}</button><p class="job">${note}</p></div>
+    <ol class="steps"><li><div>Skontroluj, že v Tlači máš nastavený ten typ papiera, ktorý je v tlačiarni.</div></li><li><div>Pásiky sú stále tam? Zarovnaj hlavu.<small>Zarovnanie je len v nástroji Epson: Systémové nastavenia, Tlačiarne a skenery, L3270, Voľby a zásoby, Utilita, Print Head Alignment. Stačí raz.</small></div></li></ol>`;
+  if (step) h += '<div><button class="btn quiet" data-s="">Začať znova</button></div>';
+  $('#pasiky').innerHTML = h;
+  if (left > 0 && tab === 'pasiky') setTimeout(() => { if (tab === 'pasiky' && !step) stripes(); }, 1000);
+}
+$('#pasiky').addEventListener('click', async e => {
+  const b = e.target.closest('[data-s]'); if (!b) return; const s = b.dataset.s, el = $('#pasiky .job');
+  if (s === 'nozzle' || s === 'clean') {
+    if (sending || !need(el)) return;
+    sending = true; b.disabled = true; el.textContent = 'Posielam…';
+    try {
+      await post('maint?' + q({ ip: P.ip, cmd: s }));
+      if (s === 'clean') { rounds.push(Date.now()); store.set('cistenie', JSON.stringify(rounds)); wait = Date.now() + 180e3; step = ''; note = 'Čistenie beží. Keď prestane blikať kontrolka napájania, vytlač vzor znova.'; }
+      else { step = 'look'; note = 'Vzor je odoslaný.'; }
+      sending = false; stripes();
+    } catch (x) { sending = false; b.disabled = false; el.innerHTML = `<span class="err">${esc(x.message)}</span>`; }
+    return;
+  }
+  if (s === 'calm') {
+    const f = $('#opts').elements; f.uni.checked = true; f.quality.value = '2'; $('#opts').dispatchEvent(new Event('input'));
+    return printPages([testPage()], { paper: 'A4', media: 'plain', quality: '2', uni: 1, mono: '0', fit: 'actual', copies: 1 }, 'Skúšobná strana', el, b);
+  }
+  step = s; note = ''; stripes();
+});
+
 /* ---------- štart ---------- */
-try { for (const [k, v] of Object.entries(JSON.parse(store.get('tlac') || '{}'))) { const f = $('#opts').elements[k]; if (f) f.value = v; } } catch {}
+try { for (const [k, v] of Object.entries(JSON.parse(store.get('tlac') || '{}'))) { const f = $('#opts').elements[k]; if (f && k !== 'uni') f.value = v; else if (f) f.checked = v === '1'; } } catch {}
 go('spojenie'); draw(); paint();
 async function hello() {
   info = await api('hello').catch(() => ({})); $('#quit').hidden = !info.local;
   const u = info.phone?.[0];
-  if (u && info.local) { const c = qrcode(0, 'M'); c.addData(u); c.make(); $('#qr').innerHTML = c.createSvgTag({ scalable: true, margin: 0 }); $('#purl').textContent = $('#purl').href = u; $('#phone').hidden = false; }
+  if (u && info.local) { const c = qrcode(0, 'M'); c.addData(u); c.make(); $('#qr').innerHTML = c.createSvgTag({ scalable: true, margin: 0 }); $('#purl').textContent = $('#purl').href = u; const ip = info.phone[1]; if (ip && u.includes('.local')) $('#purl2').textContent = 'Ak sa na telefóne neotvorí, skús ' + ip;
+    $('#copyUrl').onclick = async e => { try { await navigator.clipboard.writeText(u); e.target.textContent = 'Skopírované, pošli ho ďalej'; } catch { getSelection().selectAllChildren($('#purl')); } }; $('#phone').hidden = false; }
 }
 hello().then(tick);

@@ -182,6 +182,12 @@ func phoneURLs(r *http.Request) []string {
 		return out
 	}
 	_, p, _ := net.SplitHostPort(r.Host)
+	if runtime.GOOS == "darwin" { // stály názov Macu, nezmení sa ani s IP adresou
+		b, _ := exec.Command("scutil", "--get", "LocalHostName").Output()
+		if n := strings.TrimSpace(string(b)); n != "" {
+			out = append(out, "http://"+n+".local:"+p+"/")
+		}
+	}
 	for _, n := range lanIPs() {
 		if !n.VPN {
 			out = append(out, "http://"+n.IP+":"+p+"/")
